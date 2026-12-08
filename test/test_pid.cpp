@@ -52,6 +52,25 @@ void test_reset_clears_history() {
   CHECK(std::abs(pid.update(10.0, 0.0, 1.0) - first) < 1e-9);
 }
 
+// With a limit of 10, a big error must give exactly 10 (and -10 for a negative error).
+void test_output_is_clamped() {
+  exo_sim::PidController pid(100.0, 0.0, 0.0);
+  pid.set_output_limit(10.0);
+  CHECK(std::abs(pid.update(10.0, 0.0, 0.01) - 10.0) < 1e-9);
+  CHECK(std::abs(pid.update(-10.0, 0.0, 0.01) - (-10.0)) < 1e-9);
+}
+
+// While saturated, the integral must not keep growing. After 5 clamped steps,
+// an error of 0 should give 0 output. Without anti-windup it would give 50.
+void test_no_windup_while_saturated() {
+  exo_sim::PidController pid(100.0, 1.0, 0.0);
+  pid.set_output_limit(10.0);
+  for (int i = 0; i < 5; ++i) {
+    pid.update(10.0, 0.0, 1.0);
+  }
+  CHECK(std::abs(pid.update(0.0, 0.0, 1.0)) < 1e-9);
+}
+
 // Closed loop: a made-up knee (inertia 1.0, damping 0.5, not your real model)
 // driven by your gains should settle near the 30 degree target after 10 s.
 void test_knee_reaches_target() {
@@ -75,6 +94,8 @@ int main() {
   test_integral_accumulates();
   test_derivative_skips_first_call();
   test_reset_clears_history();
+  test_output_is_clamped();
+  test_no_windup_while_saturated();
   test_knee_reaches_target();
 
   if (failures == 0) {

@@ -11,11 +11,16 @@ public:
 
   void reset();
 
+  // Optional: clamp the output to +/- limit (for example a motor's max torque).
+  void set_output_limit(double limit);
+
 private:
   double kp_, ki_, kd_;
   double integral_ = 0.0;
   double prev_error_ = 0.0;
   bool first_call_ = true;
+  double limit_ = 0.0;
+  bool has_limit_ = false;
 };
 
 }  // namespace exo_sim

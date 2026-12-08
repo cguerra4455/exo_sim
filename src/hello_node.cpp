@@ -9,6 +9,8 @@ int main() {
 
   exo_sim::PidController pid(20.0, 5.0, 4.0);
 
+  pid.set_output_limit(100.0);
+
   double angle = 0.0, velocity = 0.0;
   const double target = 30.0;  // degrees
 
