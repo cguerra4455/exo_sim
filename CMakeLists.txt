@@ -15,4 +15,7 @@ target_compile_features(hello_node PUBLIC c_std_99 cxx_std_17)
 
 install(TARGETS hello_node DESTINATION lib/${PROJECT_NAME})
 
+add_executable(test_pid test/test_pid.cpp src/pid_controller.cpp)
+target_include_directories(test_pid PRIVATE include)
+
 ament_package()
