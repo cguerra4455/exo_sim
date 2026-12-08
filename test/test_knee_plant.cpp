@@ -1,0 +1,72 @@
+// test/test_knee_plant.cpp
+// Checks the simulated knee against answers worked out by hand.
+#include <cmath>     // std::abs
+#include <iostream>  // std::cout
+#include "exo_sim/knee_plant.hpp"
+
+static int failures = 0;
+
+#define CHECK(condition)                                         \
+  do {                                                           \
+    if (!(condition)) {                                          \
+      std::cout << "FAIL: " #condition " (line " << __LINE__     \
+                << ")\n";                                        \
+      ++failures;                                                \
+    }                                                            \
+  } while (0)
+
+// A new knee is at rest at 0 degrees.
+void test_starts_at_rest() {
+  exo_sim::KneePlant knee(0.5, 0.8);
+  CHECK(knee.angle() == 0.0);
+  CHECK(knee.velocity() == 0.0);
+}
+
+// One step by hand: accel = (10 - 0.8 * 0) / 0.5 = 20
+// velocity = 0 + 20 * 0.01 = 0.2,  angle = 0 + 0.2 * 0.01 = 0.002
+void test_one_step_by_hand() {
+  exo_sim::KneePlant knee(0.5, 0.8);
+  knee.step(10.0, 0.01);
+  CHECK(std::abs(knee.velocity() - 0.2) < 1e-12);
+  CHECK(std::abs(knee.angle() - 0.002) < 1e-12);
+}
+
+// With a steady torque, damping caps the speed at torque / damping.
+// 8 / 0.8 = 10 deg/s. After 20 s (32 time constants) it should be there.
+void test_damping_sets_top_speed() {
+  exo_sim::KneePlant knee(0.5, 0.8);
+  for (int i = 0; i < 20000; ++i) knee.step(8.0, 0.001);
+  CHECK(std::abs(knee.velocity() - 10.0) < 1e-6);
+}
+
+// With no torque, a moving knee slows down but never reverses.
+void test_coasts_to_a_stop() {
+  exo_sim::KneePlant knee(0.5, 0.8);
+  knee.step(100.0, 0.1);  // give it a push
+  const double v0 = knee.velocity();
+  for (int i = 0; i < 20000; ++i) knee.step(0.0, 0.001);
+  CHECK(knee.velocity() > 0.0);
+  CHECK(knee.velocity() < 0.001 * v0);
+}
+
+// reset() puts it back at rest.
+void test_reset() {
+  exo_sim::KneePlant knee(0.5, 0.8);
+  knee.step(50.0, 0.1);
+  knee.reset();
+  CHECK(knee.angle() == 0.0);
+  CHECK(knee.velocity() == 0.0);
+}
+
+int main() {
+  test_starts_at_rest();
+  test_one_step_by_hand();
+  test_damping_sets_top_speed();
+  test_coasts_to_a_stop();
+  test_reset();
+
+  if (failures == 0) {
+    std::cout << "All knee tests passed\n";
+  }
+  return failures == 0 ? 0 : 1;
+}
