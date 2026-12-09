@@ -44,7 +44,7 @@ ament_target_dependencies(runner_node rclcpp std_msgs sensor_msgs)
 install(TARGETS knee_node controller_node runner_node DESTINATION lib/${PROJECT_NAME})
 
 # Copy the launch folder to where "ros2 launch" looks.
-install(DIRECTORY launch config data DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY launch config data worlds DESTINATION share/${PROJECT_NAME})
 
 # Program 7: the gait trajectory test.
 add_executable(test_gait_trajectory test/test_gait_trajectory.cpp src/gait_trajectory.cpp)
@@ -53,5 +53,10 @@ target_include_directories(test_gait_trajectory PRIVATE include)
 # Program 8: the safety layer test.
 add_executable(test_safety_limits test/test_safety_limits.cpp src/safety_limits.cpp)
 target_include_directories(test_safety_limits PRIVATE include)
+
+# Program 9: adapter between the Gazebo leg and the rest of the system.
+add_executable(gz_knee_node src/gz_knee_node.cpp)
+ament_target_dependencies(gz_knee_node rclcpp std_msgs sensor_msgs)
+install(TARGETS gz_knee_node DESTINATION lib/${PROJECT_NAME})
 
 ament_package()

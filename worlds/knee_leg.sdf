@@ -1,0 +1,105 @@
+<?xml version="1.0"?>
+<!--
+  Gazebo world for exo_sim: runner 022's shank and foot swinging about the knee,
+  below a thigh held still. Same values as config/params.yaml:
+    shank + foot mass 4.325 kg, center of mass 0.2607 m below the knee,
+    inertia about the knee 0.4425 kg*m^2 (0.1486 about the center of mass),
+    knee damping 0.08 N*m*s/rad, joint stops at 0 and 140 deg (2.443 rad).
+  Knee angle 0 = leg hanging straight; positive angle = flexion (shank swings back).
+  Topics:
+    /model/leg/joint/knee/cmd_force   torque command (gz.msgs.Double, N*m)
+    /world/exo_world/model/leg/joint_state   knee angle and velocity (gz.msgs.Model)
+-->
+<sdf version="1.9">
+  <world name="exo_world">
+    <gravity>0 0 -9.81</gravity>
+    <physics name="1ms" type="ignore">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+
+    <light type="directional" name="sun">
+      <cast_shadows>false</cast_shadows>
+      <pose>2 -2 5 0 0 0</pose>
+      <diffuse>0.9 0.9 0.9 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.5 0.5 -1</direction>
+    </light>
+
+    <model name="leg">
+      <!-- Thigh: fixed in place, knee at 1.0 m above the origin. -->
+      <link name="thigh">
+        <pose>0 0 1.0 0 0 0</pose>
+        <inertial>
+          <mass>7.0</mass>
+          <pose>0 0 0.2 0 0 0</pose>
+          <inertia><ixx>0.1</ixx><iyy>0.1</iyy><izz>0.02</izz>
+                   <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia>
+        </inertial>
+        <visual name="thigh_visual">
+          <pose>0 0 0.2144 0 0 0</pose>
+          <geometry><cylinder><radius>0.06</radius><length>0.4288</length></cylinder></geometry>
+          <material><diffuse>0.6 0.6 0.65 1</diffuse><ambient>0.6 0.6 0.65 1</ambient></material>
+        </visual>
+        <visual name="knee_visual">
+          <pose>0 0 0 1.5708 0 0</pose>
+          <geometry><cylinder><radius>0.055</radius><length>0.14</length></cylinder></geometry>
+          <material><diffuse>0.9 0.5 0.1 1</diffuse><ambient>0.9 0.5 0.1 1</ambient></material>
+        </visual>
+      </link>
+
+      <joint name="thigh_fixed" type="fixed">
+        <parent>world</parent>
+        <child>thigh</child>
+      </joint>
+
+      <!-- Shank + foot as one rigid body. Link frame at the knee. -->
+      <link name="shank">
+        <pose>0 0 1.0 0 0 0</pose>
+        <inertial>
+          <mass>4.325</mass>
+          <pose>0 0 -0.2607 0 0 0</pose>
+          <inertia><ixx>0.1486</ixx><iyy>0.1486</iyy><izz>0.005</izz>
+                   <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz></inertia>
+        </inertial>
+        <visual name="shank_visual">
+          <pose>0 0 -0.2153 0 0 0</pose>
+          <geometry><cylinder><radius>0.04</radius><length>0.4305</length></cylinder></geometry>
+          <material><diffuse>0.2 0.45 0.8 1</diffuse><ambient>0.2 0.45 0.8 1</ambient></material>
+        </visual>
+        <visual name="foot_visual">
+          <pose>0.07 0 -0.465 0 0 0</pose>
+          <geometry><box><size>0.266 0.09 0.06</size></box></geometry>
+          <material><diffuse>0.2 0.45 0.8 1</diffuse><ambient>0.2 0.45 0.8 1</ambient></material>
+        </visual>
+      </link>
+
+      <joint name="knee" type="revolute">
+        <parent>thigh</parent>
+        <child>shank</child>
+        <axis>
+          <xyz>0 1 0</xyz>
+          <limit>
+            <lower>0</lower>
+            <upper>2.443</upper>
+            <effort>1000</effort>
+            <velocity>100</velocity>
+          </limit>
+          <dynamics><damping>0.08</damping></dynamics>
+        </axis>
+      </joint>
+
+      <plugin filename="gz-sim-joint-state-publisher-system"
+              name="gz::sim::systems::JointStatePublisher">
+        <joint_name>knee</joint_name>
+      </plugin>
+      <plugin filename="gz-sim-apply-joint-force-system"
+              name="gz::sim::systems::ApplyJointForce">
+        <joint_name>knee</joint_name>
+      </plugin>
+    </model>
+  </world>
+</sdf>

@@ -80,7 +80,10 @@ private:
     // The fault check only arms after a short start-up grace period (counted from
     // this node's first message), so the knee swinging into place while the nodes
     // connect is not mistaken for a fault.
-    if (start_t_ < 0.0) start_t_ = t;
+    if (start_t_ < 0.0) {
+      start_t_ = t;
+      next_log_ = std::floor(t) + 1.0;
+    }
     const double torque = safety_.filter(angle, pid_torque, t - start_t_ >= safety_arm_time_);
     if (safety_.faulted() && !fault_reported_) {
       fault_reported_ = true;
@@ -95,7 +98,7 @@ private:
     out.data = target;
     target_pub_->publish(out);
 
-    if (t >= 2.0) {  // skip the start-up while the nodes connect and the knee catches up
+    if (t - start_t_ >= 2.0) {  // skip the start-up while the nodes connect and the knee catches up
       sum_sq_error_ += (target - angle) * (target - angle);
       ++samples_;
       peak_torque_ = std::max(peak_torque_, std::abs(torque));

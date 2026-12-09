@@ -37,6 +37,10 @@ public:
 private:
   void on_state(const sensor_msgs::msg::JointState & msg) {
     const double t = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9;
+    if (start_t_ < 0.0) {
+      start_t_ = t;
+      next_log_ = std::floor(t) + 1.0;
+    }
     // This torque is held for the next 10 ms, so aim at the middle of that window.
     const double tm = t + 0.005;
     const double needed = leg_.torque_needed(gait_.angle_at(tm), gait_.velocity_at(tm),
@@ -47,7 +51,7 @@ private:
     out.data = muscle;
     torque_pub_->publish(out);
 
-    if (t >= 2.0) {
+    if (t - start_t_ >= 2.0) {
       peak_ = std::max(peak_, std::abs(muscle));
       sum_sq_ += muscle * muscle;
       ++samples_;
@@ -68,6 +72,7 @@ private:
   double sum_sq_ = 0.0;
   long samples_ = 0;
   double next_log_ = 1.0;
+  double start_t_ = -1.0;  // time of the first knee state this node received
 
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr torque_pub_;
   rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr state_sub_;
