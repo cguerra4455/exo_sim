@@ -22,4 +22,12 @@ target_include_directories(test_pid PRIVATE include)
 add_executable(test_knee_plant test/test_knee_plant.cpp src/knee_plant.cpp)
 target_include_directories(test_knee_plant PRIVATE include)
 
+# Program 4: knee_sim_node, a real ROS 2 node that publishes topics.
+find_package(rclcpp REQUIRED)
+find_package(std_msgs REQUIRED)
+add_executable(knee_sim_node src/knee_sim_node.cpp src/pid_controller.cpp src/knee_plant.cpp)
+target_include_directories(knee_sim_node PRIVATE include)
+ament_target_dependencies(knee_sim_node rclcpp std_msgs)
+install(TARGETS knee_sim_node DESTINATION lib/${PROJECT_NAME})
+
 ament_package()
