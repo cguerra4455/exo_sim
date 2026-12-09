@@ -87,6 +87,26 @@ void test_torque_needed_matches_step() {
   CHECK(std::abs(knee.velocity() - 2.0 * 0.001) < 1e-12);
 }
 
+// A hard stop at 0: pushing straighter just holds the knee at 0, at rest.
+void test_joint_limit_stops_motion() {
+  exo_sim::KneePlant knee(0.5, 0.8, 10.0);
+  knee.set_joint_limits(0.0, 2.0);
+  knee.reset(0.1);
+  for (int i = 0; i < 1000; ++i) knee.step(-50.0, 0.001);
+  CHECK(knee.angle() == 0.0);
+  CHECK(knee.velocity() == 0.0);
+}
+
+// The stop only blocks one direction: bending torque moves the knee off it.
+void test_joint_limit_releases() {
+  exo_sim::KneePlant knee(0.5, 0.8, 10.0);
+  knee.set_joint_limits(0.0, 2.0);
+  knee.step(-50.0, 0.01);  // pressed into the stop
+  knee.step(50.0, 0.01);   // now bend it
+  CHECK(knee.angle() > 0.0);
+  CHECK(knee.velocity() > 0.0);
+}
+
 int main() {
   test_starts_at_rest();
   test_one_step_by_hand();
@@ -96,6 +116,8 @@ int main() {
   test_gravity_one_step_by_hand();
   test_torque_balances_gravity();
   test_torque_needed_matches_step();
+  test_joint_limit_stops_motion();
+  test_joint_limit_releases();
 
   if (failures == 0) {
     std::cout << "All knee tests passed\n";

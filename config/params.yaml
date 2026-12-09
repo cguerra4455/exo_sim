@@ -25,9 +25,19 @@
     # Share of the needed torque the exo provides; the runner's muscles provide the rest.
     assist_ratio: 0.2
 
+knee:
+  ros__parameters:
+    joint_min_deg: 0.0     # hard stop: the knee cannot go past straight
+    joint_max_deg: 140.0   # hard stop: about the end of normal knee flexion
+
 controller:
   ros__parameters:
     kp: 400.0              # N*m per rad
     ki: 200.0              # N*m per (rad*s)
     kd: 25.0               # N*m per (rad/s)
     torque_limit: 24.0     # N*m, peak of a real partial-assist knee actuator (Zhu et al. 2021)
+    # Safety layer: the exo will not push the knee toward either end of this range
+    # once within the margin, and stops for good if the knee leaves it.
+    safe_min_deg: 5.0
+    safe_max_deg: 120.0
+    safety_margin_deg: 5.0

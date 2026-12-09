@@ -17,6 +17,9 @@
 #include "exo_sim/gait_trajectory.hpp"
 #include "exo_sim/knee_plant.hpp"
 #include "exo_sim/pid_controller.hpp"
+#include "exo_sim/safety_limits.hpp"
+
+const double kDegToRad = 3.14159265358979323846 / 180.0;
 
 class ControllerNode : public rclcpp::Node {
 public:
@@ -32,7 +35,10 @@ public:
                 declare_parameter("data_column", std::string("RkneeAngZ25")),
                 declare_parameter("stride_time", 0.742)),
         assist_ratio_(declare_parameter("assist_ratio", 0.0)),
-        torque_limit_(declare_parameter("torque_limit", 300.0)) {
+        torque_limit_(declare_parameter("torque_limit", 300.0)),
+        safety_(declare_parameter("safe_min_deg", 5.0) * kDegToRad,
+                declare_parameter("safe_max_deg", 120.0) * kDegToRad,
+                declare_parameter("safety_margin_deg", 5.0) * kDegToRad) {
     pid_.set_output_limit(torque_limit_);
     RCLCPP_INFO(get_logger(), "gains kp = %.1f  ki = %.1f  kd = %.1f  torque limit = %.1f Nm",
                 get_parameter("kp").as_double(), get_parameter("ki").as_double(),
@@ -66,7 +72,17 @@ private:
     const double needed = leg_.torque_needed(target_.angle_at(tm), target_.velocity_at(tm),
                                              target_.acceleration_at(tm));
     const double target = target_.angle_at(t);
-    const double torque = pid_.update(target, angle, dt, assist_ratio_ * needed);
+    const double pid_torque = pid_.update(target, angle, dt, assist_ratio_ * needed);
+
+    // Safety layer: block torque that pushes toward a limit; stop for good if the
+    // knee leaves the safe range.
+    const double torque = safety_.filter(angle, pid_torque);
+    if (safety_.faulted() && !fault_reported_) {
+      fault_reported_ = true;
+      pid_.reset();
+      RCLCPP_ERROR(get_logger(), "SAFETY STOP at t = %.2f s: knee at %.1f deg is outside the safe "
+                   "range. Exo torque is now 0 until restart.", t, deg(angle));
+    }
 
     std_msgs::msg::Float64 out;
     out.data = torque;
@@ -85,9 +101,10 @@ private:
       if (samples_ > 0) {
         RCLCPP_INFO(get_logger(),
                     "t = %.0f s  angle = %.1f  target = %.1f  RMS error = %.2f deg  "
-                    "peak exo torque = %.1f Nm  (at limit %.0f%% of the time)",
+                    "peak exo torque = %.1f Nm  (at limit %.0f%% of the time)%s",
                     t, deg(angle), deg(target), deg(std::sqrt(sum_sq_error_ / samples_)),
-                    peak_torque_, 100.0 * saturated_ / samples_);
+                    peak_torque_, 100.0 * saturated_ / samples_,
+                    safety_.faulted() ? "  SAFETY STOP" : "");
       }
     }
   }
@@ -97,6 +114,8 @@ private:
   exo_sim::GaitTrajectory target_;
   const double assist_ratio_;
   const double torque_limit_;
+  exo_sim::SafetyLimits safety_;
+  bool fault_reported_ = false;
   double last_t_ = -1.0;
   double sum_sq_error_ = 0.0;
   long samples_ = 0;

@@ -13,6 +13,23 @@ void KneePlant::step(double torque, double dt) {
   const double accel = (torque - damping_ * velocity_ - gravity) / inertia_;
   velocity_ += accel * dt;   // update speed first...
   angle_ += velocity_ * dt;  // ...then use the new speed to move
+
+  // Hard stops: clamp the angle and stop any motion further into the stop.
+  if (has_limits_) {
+    if (angle_ < min_angle_) {
+      angle_ = min_angle_;
+      if (velocity_ < 0.0) velocity_ = 0.0;
+    } else if (angle_ > max_angle_) {
+      angle_ = max_angle_;
+      if (velocity_ > 0.0) velocity_ = 0.0;
+    }
+  }
+}
+
+void KneePlant::set_joint_limits(double min_angle, double max_angle) {
+  min_angle_ = min_angle;
+  max_angle_ = max_angle;
+  has_limits_ = true;
 }
 
 double KneePlant::angle() const { return angle_; }

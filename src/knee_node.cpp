@@ -13,6 +13,8 @@
 
 using namespace std::chrono_literals;
 
+const double kDegToRad = 3.14159265358979323846 / 180.0;
+
 class KneeNode : public rclcpp::Node {
 public:
   KneeNode()
@@ -20,6 +22,10 @@ public:
         knee_(declare_parameter("inertia", 0.5),
               declare_parameter("damping", 0.8),
               declare_parameter("gravity_torque", 0.0)) {
+    const double min_deg = declare_parameter("joint_min_deg", 0.0);
+    const double max_deg = declare_parameter("joint_max_deg", 140.0);
+    knee_.set_joint_limits(min_deg * kDegToRad, max_deg * kDegToRad);
+    RCLCPP_INFO(get_logger(), "joint stops at %.0f and %.0f deg", min_deg, max_deg);
     RCLCPP_INFO(get_logger(), "inertia = %.4f kg*m^2  damping = %.3f Nm*s/rad  gravity torque = %.3f Nm",
                 get_parameter("inertia").as_double(), get_parameter("damping").as_double(),
                 get_parameter("gravity_torque").as_double());

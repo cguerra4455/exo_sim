@@ -22,10 +22,16 @@ public:
   // Put the knee at rest at the given angle (0 by default).
   void reset(double angle = 0.0);
 
+  // Optional hard stops, like the end of a real joint's range of motion.
+  // The knee cannot move past them; hitting one stops the motion.
+  void set_joint_limits(double min_angle, double max_angle);
+
 private:
   double inertia_, damping_, gravity_torque_;
   double angle_ = 0.0;
   double velocity_ = 0.0;
+  bool has_limits_ = false;
+  double min_angle_ = 0.0, max_angle_ = 0.0;
 };
 
 }  // namespace exo_sim
