@@ -38,7 +38,8 @@ public:
         torque_limit_(declare_parameter("torque_limit", 300.0)),
         safety_(declare_parameter("safe_min_deg", 5.0) * kDegToRad,
                 declare_parameter("safe_max_deg", 120.0) * kDegToRad,
-                declare_parameter("safety_margin_deg", 5.0) * kDegToRad) {
+                declare_parameter("safety_margin_deg", 5.0) * kDegToRad),
+        safety_arm_time_(declare_parameter("safety_arm_time_s", 1.0)) {
     pid_.set_output_limit(torque_limit_);
     RCLCPP_INFO(get_logger(), "gains kp = %.1f  ki = %.1f  kd = %.1f  torque limit = %.1f Nm",
                 get_parameter("kp").as_double(), get_parameter("ki").as_double(),
@@ -76,7 +77,11 @@ private:
 
     // Safety layer: block torque that pushes toward a limit; stop for good if the
     // knee leaves the safe range.
-    const double torque = safety_.filter(angle, pid_torque);
+    // The fault check only arms after a short start-up grace period (counted from
+    // this node's first message), so the knee swinging into place while the nodes
+    // connect is not mistaken for a fault.
+    if (start_t_ < 0.0) start_t_ = t;
+    const double torque = safety_.filter(angle, pid_torque, t - start_t_ >= safety_arm_time_);
     if (safety_.faulted() && !fault_reported_) {
       fault_reported_ = true;
       pid_.reset();
@@ -115,6 +120,8 @@ private:
   const double assist_ratio_;
   const double torque_limit_;
   exo_sim::SafetyLimits safety_;
+  const double safety_arm_time_;
+  double start_t_ = -1.0;  // time of the first knee state this node received
   bool fault_reported_ = false;
   double last_t_ = -1.0;
   double sum_sq_error_ = 0.0;

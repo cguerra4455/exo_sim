@@ -53,11 +53,25 @@ void test_not_armed_at_start() {
   CHECK(safety.armed());
 }
 
+// During a start-up grace period (allow_arming = false) the knee can pass through
+// the range and back out without a fault; the check arms only once allowed.
+void test_grace_period() {
+  exo_sim::SafetyLimits safety(0.1, 2.0, 0.1);
+  safety.filter(0.5, 5.0, false);           // inside, but not allowed to arm yet
+  CHECK(safety.filter(0.05, 5.0, false) == 5.0);
+  CHECK(!safety.faulted());
+  safety.filter(0.5, 5.0, true);            // grace period over: arms
+  CHECK(safety.armed());
+  CHECK(safety.filter(0.05, 5.0, true) == 0.0);
+  CHECK(safety.faulted());
+}
+
 int main() {
   test_passes_torque_in_range();
   test_blocks_torque_toward_a_limit();
   test_fault_latches();
   test_not_armed_at_start();
+  test_grace_period();
 
   if (failures == 0) {
     std::cout << "All safety tests passed\n";

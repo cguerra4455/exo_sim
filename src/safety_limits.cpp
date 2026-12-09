@@ -5,9 +5,9 @@ namespace exo_sim {
 SafetyLimits::SafetyLimits(double min_angle, double max_angle, double margin)
     : min_angle_(min_angle), max_angle_(max_angle), margin_(margin) {}
 
-double SafetyLimits::filter(double angle, double torque) {
+double SafetyLimits::filter(double angle, double torque, bool allow_arming) {
   const bool inside = angle >= min_angle_ && angle <= max_angle_;
-  if (inside) armed_ = true;
+  if (inside && allow_arming) armed_ = true;
   if (armed_ && !inside) faulted_ = true;  // latched: never cleared
   if (faulted_) return 0.0;
 

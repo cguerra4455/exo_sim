@@ -41,3 +41,4 @@ controller:
     safe_min_deg: 5.0
     safe_max_deg: 120.0
     safety_margin_deg: 5.0
+    safety_arm_time_s: 1.0   # start-up grace period before the fault check arms

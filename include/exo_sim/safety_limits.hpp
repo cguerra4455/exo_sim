@@ -14,7 +14,8 @@ public:
   SafetyLimits(double min_angle, double max_angle, double margin);
 
   // Returns the torque that is safe to apply at this angle.
-  double filter(double angle, double torque);
+  // allow_arming = false keeps the fault check off (used for a start-up grace period).
+  double filter(double angle, double torque, bool allow_arming = true);
 
   bool faulted() const;
   bool armed() const;
