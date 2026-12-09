@@ -25,6 +25,7 @@ A simulated knee exoskeleton for running, written in C++17 as a ROS 2 Jazzy pack
 - **knee_node** simulates the shank and foot swinging about the knee: inertia, damping and gravity, stepped at 1 kHz. Every 10 ms it applies the latest torques and publishes a `sensor_msgs/JointState` stamped with the simulated time.
 - **runner_node** is the runner's muscles. It computes the torque the knee needs to follow the recorded motion (inverse dynamics of the leg model) and supplies `(1 - assist_ratio)` of it.
 - **controller_node** is the exo. It supplies `assist_ratio` of the needed torque as feedforward, adds a PID correction for any tracking error, and clamps the total to the motor's torque limit, with anti-windup.
+- A **safety layer** sits between the controller and the motor: near either end of the knee's safe range (5 to 120 degrees) it blocks torque that would push the knee further that way, and if the knee ever leaves that range it latches a safety stop with zero torque until restart. The simulated knee also has hard stops at 0 (straight) and 140 degrees.
 - The controller only sees the published knee state, never the physics, so the simulated knee could be replaced by a Gazebo model or real hardware without changing it.
 
 ## Real data and real values
@@ -68,7 +69,17 @@ At 40% the motor sits on its 24 N·m limit at every peak and the knee lags at th
 
 ![Recorded run at 40% exo share](docs/assist40.png)
 
-**3. Earlier stage: sine-wave target with placeholder units** (`hello_node`)
+**3. Safety stop**
+
+With the runner's muscles switched off (`assist_ratio: 1.0`), the 24 N·m motor alone cannot carry the leg. Before the safety layer, an exo-only run with this motor drove the knee as far as 23 degrees past straight. Now the controller detects the knee leaving its safe range and shuts off instead:
+
+```
+[ERROR] [controller]: SAFETY STOP at t = 0.88 s: knee at 4.8 deg is outside the safe range. Exo torque is now 0 until restart.
+```
+
+The leg then hangs straight against its joint stop, and the exo applies no torque for the rest of the run. With the runner active (the normal 20% case) the knee stays between 12 and 89 degrees and the safety layer never intervenes.
+
+**4. Earlier stage: sine-wave target with placeholder units** (`hello_node`)
 
 ![Simulated knee following a sine-wave target](docs/tracking.png)
 
@@ -80,6 +91,7 @@ Before the real data, the knee followed a 0 to 60 degree sine wave with made-up 
 include/exo_sim/pid_controller.hpp   PID with optional feedforward, output limit and anti-windup
 include/exo_sim/knee_plant.hpp       Knee model: inertia, damping, gravity; also inverse dynamics
 include/exo_sim/gait_trajectory.hpp  Loads one gait cycle from the dataset; angle, velocity, acceleration
+include/exo_sim/safety_limits.hpp    Exo safety layer: blocks torque near the limits, latched safety stop
 src/knee_node.cpp                    ROS 2 node: the simulated knee
 src/runner_node.cpp                  ROS 2 node: the runner's muscles
 src/controller_node.cpp              ROS 2 node: the exo controller
@@ -87,7 +99,7 @@ src/hello_node.cpp, knee_sim_node.cpp  Earlier single-program versions (sine-wav
 launch/exo_sim.launch.py             Starts the three nodes with config/params.yaml
 config/params.yaml                   All model values, gains and limits, with sources
 data/                                Fukuchi et al. 2017 files used (CC BY 4.0) and citation
-test/                                3 test programs, 22 tests: PID, knee model, gait data
+test/                                4 test programs, 28 tests: PID, knee model, gait data, safety
 scripts/plot_results.py              Plots hello_node's CSV output
 ```
 
@@ -106,6 +118,7 @@ source install/setup.bash
 ./build/exo_sim/test_pid
 ./build/exo_sim/test_knee_plant
 ./build/exo_sim/test_gait_trajectory
+./build/exo_sim/test_safety_limits
 
 # Run the runner + exo simulation (Ctrl+C to stop)
 ros2 launch exo_sim exo_sim.launch.py
@@ -118,13 +131,12 @@ ros2 launch exo_sim exo_sim.launch.py
 
 - The thigh is held still and there is no ground contact, so this is a knee exo on a test stand following a running motion, not a full running leg. Knee loads during stance are therefore not modeled.
 - The runner is idealized: the muscles deliver exactly the needed torque with perfect timing, no reflexes and no fatigue.
-- The knee has no joint limits yet, so a weak controller can drive it past straight.
+- The safety layer watches only the knee angle. A real device would also check joint velocity, motor current and sensor faults, and would have hardware stops.
 - Stride time is the study's average, not runner 022's own cadence.
 
 ## Next steps
 
 - Record runs with `ros2 bag` and plot the knee angle and both torques over a stride.
-- Add knee joint limits and a safety stop to the exo controller.
 - Give the runner's muscles feedback (reflexes) so they can make up for a saturated motor.
 - Repeat at 3.5 and 4.5 m/s, and add the ankle.
 - Move the leg into Gazebo, replacing knee_node.
