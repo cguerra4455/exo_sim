@@ -26,7 +26,7 @@ A simulated knee exoskeleton for running, written in C++17 as a ROS 2 Jazzy pack
 - **runner_node** is the runner's muscles. It computes the torque the knee needs to follow the recorded motion (inverse dynamics of the leg model) and supplies `(1 - assist_ratio)` of it.
 - **controller_node** is the exo. It supplies `assist_ratio` of the needed torque as feedforward, adds a PID correction for any tracking error, and clamps the total to the motor's torque limit, with anti-windup.
 - A **safety layer** sits between the controller and the motor: near either end of the knee's safe range (5 to 120 degrees) it blocks torque that would push the knee further that way, and if the knee ever leaves that range it latches a safety stop with zero torque until restart. The fault check arms after a 1 s start-up grace period. The simulated knee also has hard stops at 0 (straight) and 140 degrees.
-- The controller only sees the published knee state, never the physics, so the simulated knee could be replaced by a Gazebo model or real hardware without changing it.
+- The controller only sees the published knee state, never the physics. That is what made it possible to swap the simulated knee for a **Gazebo** model (below) without changing the runner or the controller; real hardware would plug in the same way.
 
 ## Real data and real values
 
@@ -92,7 +92,16 @@ The leg then hangs straight against its joint stop, and the exo applies no torqu
 
 A bug found along the way: the first version of the fault check armed as soon as the knee entered the safe range. In one 4.5 m/s run the runner node happened to connect a moment before the controller, the knee swung into range and back out during start-up, and the exo stopped itself 0.13 s after launch with nothing actually wrong. Because it depended on which node connected first, it only happened on some launches. The fix is a 1 s grace period, counted from the controller's first message, before the fault check can arm; a unit test covers it.
 
-**5. Earlier stage: sine-wave target with placeholder units** (`hello_node`)
+**5. The same controller driving a leg in Gazebo**
+
+![The leg in Gazebo](docs/gazebo_leg.png)
+
+`ros2 launch exo_sim exo_sim.launch.py sim:=gazebo` replaces `knee_node` with a leg in Gazebo Harmonic (`worlds/knee_leg.sdf`), built from the same runner 022 values: mass, center of mass, inertia, damping and joint stops. A `ros_gz` bridge carries the knee's joint state out of Gazebo and the torque command in, and a small adapter node (`gz_knee_node`) turns them into the same `/knee/state` and torque topics as before. The runner and controller nodes are unchanged.
+
+- **Model check:** with a constant 5 N·m on the knee, Gazebo's leg settled at 0.469565 rad, exactly the hand calculation (5 = m·g·d·sin θ) with Gazebo's default gravity of 9.8 m/s². The world now sets gravity to 9.81 m/s² to match the rest of the project.
+- **Closed loop at 2.5 m/s, 20% exo share:** 0.03 deg RMS tracking error, 22.9 N·m peak exo torque (never at the 24 N·m limit) and 75.4 N·m peak muscle torque, holding steady over several minutes of running. This agrees with the project's own knee model (0.05 deg, 22.3 N·m, 75.4 N·m).
+
+**6. Earlier stage: sine-wave target with placeholder units** (`hello_node`)
 
 ![Simulated knee following a sine-wave target](docs/tracking.png)
 
@@ -108,6 +117,8 @@ include/exo_sim/safety_limits.hpp    Exo safety layer: blocks torque near the li
 src/knee_node.cpp                    ROS 2 node: the simulated knee
 src/runner_node.cpp                  ROS 2 node: the runner's muscles
 src/controller_node.cpp              ROS 2 node: the exo controller
+src/gz_knee_node.cpp                 ROS 2 node: connects the Gazebo leg to the same topics as knee_node
+worlds/knee_leg.sdf                  Gazebo world: runner 022's shank and foot on a knee joint
 src/hello_node.cpp, knee_sim_node.cpp  Earlier single-program versions (sine-wave target)
 launch/exo_sim.launch.py             Starts the three nodes with config/params.yaml
 config/params.yaml                   All model values, gains and limits, with sources
@@ -118,7 +129,7 @@ scripts/plot_results.py              Plots hello_node's CSV output
 
 ## Build and run
 
-Requires Ubuntu 24.04 and ROS 2 Jazzy.
+Requires Ubuntu 24.04 and ROS 2 Jazzy (and Gazebo Harmonic with `ros_gz` for the Gazebo option).
 
 ```bash
 cd ~/ros2_ws/src
@@ -139,6 +150,9 @@ ros2 launch exo_sim exo_sim.launch.py
 # Other speeds and exo shares, for this run only (no rebuild needed)
 ros2 launch exo_sim exo_sim.launch.py speed:=4.5 assist_ratio:=0.15
 ros2 launch exo_sim exo_sim.launch.py --show-args
+
+# The same system with the leg simulated in Gazebo (needs Gazebo Harmonic and ros_gz)
+ros2 launch exo_sim exo_sim.launch.py sim:=gazebo
 ```
 
 ## Limitations
@@ -153,7 +167,7 @@ ros2 launch exo_sim exo_sim.launch.py --show-args
 - Record runs with `ros2 bag` and plot the knee angle and both torques over a stride.
 - Give the runner's muscles feedback (reflexes) so they can make up for a saturated motor.
 - Scale the exo's share with running speed, and add the ankle.
-- Move the leg into Gazebo, replacing knee_node.
+- In Gazebo, swing the thigh along runner 022's recorded hip angle so the whole leg moves as in running.
 
 ## References
 
