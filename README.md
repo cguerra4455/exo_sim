@@ -62,6 +62,12 @@ Just moving the leg along the recorded path takes up to about 94 N·m. A 24 N·m
 
 At 20% the motor delivers its full share and the runner's peak torque falls by about 20%. At 40% the motor runs out of torque a quarter of the time and tracking suffers, so this actuator's useful assist level is roughly 20 to 30%.
 
+![Recorded run at 20% exo share](docs/assist20.png)
+
+At 40% the motor sits on its 24 N·m limit at every peak and the knee lags at the start of each stance phase:
+
+![Recorded run at 40% exo share](docs/assist40.png)
+
 **3. Earlier stage: sine-wave target with placeholder units** (`hello_node`)
 
 ![Simulated knee following a sine-wave target](docs/tracking.png)
