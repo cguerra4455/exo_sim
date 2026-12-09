@@ -1,72 +1,93 @@
 # exo_sim
 
-A simulated knee joint for a running-assist exoskeleton, controlled by a PID controller written in C++17. It runs as two ROS 2 Jazzy nodes, a knee and a controller, that talk over topics. Simulation only, no hardware.
+A simulated knee exoskeleton for running, written in C++17 as a ROS 2 Jazzy package. The knee follows a real runner's measured knee motion, with the runner's muscles and the exo's motor sharing the work. Simulation only, no hardware.
 
-![Simulated knee following a moving target](docs/tracking.png)
+**Headline result:** with a realistic 24 N·m knee actuator providing 20% of the needed torque, the runner's peak knee muscle torque drops from 94 to 75 N·m (about 20%) while the knee still tracks the recorded running motion to within 0.06 degrees RMS.
 
-## What it does
-
-- A target knee angle swings smoothly between 0 and 60 degrees every 2 seconds.
-- A PID controller computes the torque needed to follow it. The output is clamped to +/-300, with anti-windup so the integral term stops growing while the output is clamped.
-- A simple knee model (inertia 0.5, damping 0.8) turns that torque into motion, stepped at 1 kHz.
-- The controller logs the knee angle, the target and the running RMS tracking error once per second.
-
-## Architecture
+## How it works
 
 ```
-            /knee/angle (100 Hz)
-   +------+ ------------------> +------------+
-   | knee |                     | controller | ---> /knee/target
-   +------+ <------------------ +------------+
-            /knee/torque
+                 /knee/state  (angle, velocity, simulated time)
+        +------------------------------+------------------------+
+        |                              |                        |
+        v                              v                        |
+ +-------------+               +---------------+           +------+
+ | runner_node |               | controller    |           | knee |
+ | (muscles)   |               | (the exo)     |           | node |
+ +-------------+               +---------------+           +------+
+        |  /knee/human_torque          |  /knee/torque        ^  ^
+        +------------------------------+----------------------+--+
+                          the knee adds the two torques
 ```
 
 ![ROS 2 node graph from rqt_graph](docs/rqt_graph.png)
 
-- **knee_node** owns the physics. Every 10 ms it runs ten 1 ms physics steps using the latest torque it has received, then publishes the angle.
-- **controller_node** owns the PID. It has no timer: it runs once for every angle message, publishes a torque straight back, and also publishes the target so it can be plotted.
-- The controller never sees the knee's physics, only the measured angle, the way it would only see a sensor on real hardware. The simulated knee could be swapped for a Gazebo model or a real motor without changing the controller.
-- The controller keeps time by counting angle messages rather than reading the wall clock. When Windows briefly pauses WSL (about 1 s stalls every 30 s or so in testing), the loop simply waits and the tracking error is unaffected: it held at 1.18 deg RMS over a 148 s run.
+- **knee_node** simulates the shank and foot swinging about the knee: inertia, damping and gravity, stepped at 1 kHz. Every 10 ms it applies the latest torques and publishes a `sensor_msgs/JointState` stamped with the simulated time.
+- **runner_node** is the runner's muscles. It computes the torque the knee needs to follow the recorded motion (inverse dynamics of the leg model) and supplies `(1 - assist_ratio)` of it.
+- **controller_node** is the exo. It supplies `assist_ratio` of the needed torque as feedforward, adds a PID correction for any tracking error, and clamps the total to the motor's torque limit, with anti-windup.
+- The controller only sees the published knee state, never the physics, so the simulated knee could be replaced by a Gazebo model or real hardware without changing it.
+
+## Real data and real values
+
+| What | Value | Source |
+|---|---|---|
+| Knee motion | right knee flexion of runner 022 (175 cm, 70.9 kg, no injury history) at 2.5 m/s | Fukuchi et al. 2017 public running dataset |
+| Stride time | 0.742 s | mean cadence at 2.5 m/s in the same study |
+| Leg inertia about the knee | 0.4425 kg·m² (shank + foot) | Dempster body-segment table as adapted by Winter |
+| Gravity term | 11.06 N·m × sin(knee angle) | same segment table |
+| Knee damping | 0.08 N·m·s/rad | swing-phase range 0.02 to 0.14 (van der Kooij et al. 2022) |
+| Motor torque limit | 24 N·m | peak of a partial-assist knee actuator (Zhu et al. 2021) |
+
+All values are in `config/params.yaml` with their derivations, and the dataset files and citation are in `data/`.
 
 ## Results
 
-Tracking error is measured from t = 1 s onward, after the knee has caught up with the target. These runs use `hello_node`, the single-program version of the same loop, with the controller updating every 1 ms.
+Tracking error is RMS over the run after start-up. Peak muscle torque is the runner's share; peak exo torque is the motor's.
 
-| Configuration | RMS error | Largest error | Peak torque |
-|---|---|---|---|
-| **Default:** kp = 100, ki = 20, kd = 10, limit 300 | **1.19 deg** | **1.71 deg** | 191 |
-| D term off (kd = 0) | 1.24 deg | 2.06 deg | 300 (hits the limit at start-up) |
-| Softer gains (kp = 20, ki = 5, kd = 4) | 5.81 deg | 8.40 deg | 188 |
-| Torque limit 100 | 29.60 deg | 44.95 deg | 100 (clamped 98% of the time) |
+**1. PID alone cannot drive a running leg with a realistic motor**
 
-The two-node system, with the controller updating at 100 Hz instead of 1 kHz, tracks at **1.18 deg RMS** with the default gains.
+| Setup | RMS tracking error | Peak exo torque |
+|---|---|---|
+| PID only, torque limit 300 N·m | 4.09 deg | 103.6 N·m |
+| PID only, torque limit 24 N·m | about 41.6 deg | 24.0 N·m (always at the limit) |
 
-What the experiments show:
+Just moving the leg along the recorded path takes up to about 94 N·m. A 24 N·m motor on its own falls out of step with the stride and even drives the knee past straight (hyperextension), which a real device must never do.
 
-- **Gains:** the softer gains were tuned for a fixed 30 degree target. On a moving target they lag behind, and the stiffer gains cut the RMS error by about 5x.
-- **D term:** turning it off barely changes the RMS error, but the largest error grows and the start-up torque jumps from 191 to the 300 limit.
-- **Torque limit:** following this swing needs about 170 units of torque (about 190 at start-up). A limit of 100 cannot keep up no matter how the gains are tuned, so the limit has to be sized to the motion.
+**2. Runner and exo sharing the work (24 N·m motor)**
+
+| Exo share | Runner's peak muscle torque | Peak exo torque | Exo at its limit | RMS tracking error |
+|---|---|---|---|---|
+| 20% | 75.4 N·m | 22.3 N·m | 0% of the time | 0.06 deg |
+| 40% | 56.6 N·m | 24.0 N·m | 26% of the time | 1.2 deg |
+
+At 20% the motor delivers its full share and the runner's peak torque falls by about 20%. At 40% the motor runs out of torque a quarter of the time and tracking suffers, so this actuator's useful assist level is roughly 20 to 30%.
+
+**3. Earlier stage: sine-wave target with placeholder units** (`hello_node`)
+
+![Simulated knee following a sine-wave target](docs/tracking.png)
+
+Before the real data, the knee followed a 0 to 60 degree sine wave with made-up inertia and torque units. That stage is where the PID, the torque limit and anti-windup were developed and tested (1.19 deg RMS; turning off the D term let a slowly decaying oscillation appear).
 
 ## Code layout
 
 ```
-include/exo_sim/pid_controller.hpp   PidController class: gains, output limit, anti-windup
-include/exo_sim/knee_plant.hpp       KneePlant class: inertia * accel = torque - damping * velocity
-src/pid_controller.cpp               PID math
-src/knee_plant.cpp                   Knee physics (semi-implicit Euler step)
-src/knee_node.cpp                    ROS 2 node: subscribes to torque, publishes angle
-src/controller_node.cpp              ROS 2 node: subscribes to angle, publishes torque and target
-src/knee_sim_node.cpp                ROS 2 node: knee and PID in one program, publishes all three topics
-src/hello_node.cpp                   Plain program: runs 5 s, prints CSV and RMS error (used for the results table)
-launch/exo_sim.launch.py             Starts knee_node and controller_node together
-test/test_pid.cpp                    7 tests: P, I and D terms, reset, clamp, anti-windup, closed loop
-test/test_knee_plant.cpp             5 tests: hand-computed step, top speed, coasting, reset
-scripts/plot_results.py              Turns hello_node's CSV into the plot above
+include/exo_sim/pid_controller.hpp   PID with optional feedforward, output limit and anti-windup
+include/exo_sim/knee_plant.hpp       Knee model: inertia, damping, gravity; also inverse dynamics
+include/exo_sim/gait_trajectory.hpp  Loads one gait cycle from the dataset; angle, velocity, acceleration
+src/knee_node.cpp                    ROS 2 node: the simulated knee
+src/runner_node.cpp                  ROS 2 node: the runner's muscles
+src/controller_node.cpp              ROS 2 node: the exo controller
+src/hello_node.cpp, knee_sim_node.cpp  Earlier single-program versions (sine-wave target)
+launch/exo_sim.launch.py             Starts the three nodes with config/params.yaml
+config/params.yaml                   All model values, gains and limits, with sources
+data/                                Fukuchi et al. 2017 files used (CC BY 4.0) and citation
+test/                                3 test programs, 22 tests: PID, knee model, gait data
+scripts/plot_results.py              Plots hello_node's CSV output
 ```
 
 ## Build and run
 
-Requires Ubuntu 24.04, ROS 2 Jazzy and `python3-matplotlib`.
+Requires Ubuntu 24.04 and ROS 2 Jazzy.
 
 ```bash
 cd ~/ros2_ws/src
@@ -78,35 +99,36 @@ source install/setup.bash
 # Unit tests
 ./build/exo_sim/test_pid
 ./build/exo_sim/test_knee_plant
+./build/exo_sim/test_gait_trajectory
 
-# Run the two-node system (Ctrl+C to stop)
+# Run the runner + exo simulation (Ctrl+C to stop)
 ros2 launch exo_sim exo_sim.launch.py
 
-# In a second terminal, while it runs
-ros2 node list
-ros2 topic hz /knee/angle
-rqt_graph
-
-# Offline run and plot
-ros2 run exo_sim hello_node > run.csv
-python3 src/exo_sim/scripts/plot_results.py run.csv tracking.png
+# Try a different exo share: edit assist_ratio in config/params.yaml,
+# run colcon build again (no recompile needed), then launch.
 ```
 
 ## Limitations
 
-- The knee parameters, gains and torque units are placeholders, not measured values from a real knee or motor.
-- The model has no gravity, sensor noise or delay, and only one joint.
-- The target is a sine wave, not a real running gait.
-- The gains are fixed in the code rather than set at launch.
+- The thigh is held still and there is no ground contact, so this is a knee exo on a test stand following a running motion, not a full running leg. Knee loads during stance are therefore not modeled.
+- The runner is idealized: the muscles deliver exactly the needed torque with perfect timing, no reflexes and no fatigue.
+- The knee has no joint limits yet, so a weak controller can drive it past straight.
+- Stride time is the study's average, not runner 022's own cadence.
 
 ## Next steps
 
-- Make the gains and torque limit ROS 2 parameters, so they can be changed at launch without rebuilding.
-- Record runs with `ros2 bag` and plot them.
-- Replace the sine target with knee angles from real running gait data.
-- Add an ankle joint.
-- Add sensor noise and delay, and filter the derivative term.
-- Drive a joint model in Gazebo.
+- Record runs with `ros2 bag` and plot the knee angle and both torques over a stride.
+- Add knee joint limits and a safety stop to the exo controller.
+- Give the runner's muscles feedback (reflexes) so they can make up for a saturated motor.
+- Repeat at 3.5 and 4.5 m/s, and add the ankle.
+- Move the leg into Gazebo, replacing knee_node.
+
+## References
+
+- Fukuchi RK, Fukuchi CA, Duarte M (2017). A public dataset of running biomechanics and the effects of running speed on lower extremity kinematics and kinetics. *PeerJ* 5:e3298.
+- Winter DA (2009). *Biomechanics and Motor Control of Human Movement*, 4th ed. Wiley.
+- van der Kooij H et al. (2022). Identification of hip and knee joint impedance during the swing phase of walking. *IEEE Transactions on Neural Systems and Rehabilitation Engineering*.
+- Zhu H, Nesler C, Divekar N, Peddinti V, Gregg RD (2021). Design principles for compact, backdrivable actuation in partial-assist powered knee orthoses. *IEEE/ASME Transactions on Mechatronics*.
 
 ## Author
 
