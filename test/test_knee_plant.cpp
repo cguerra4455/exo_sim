@@ -1,6 +1,6 @@
 // test/test_knee_plant.cpp
 // Checks the simulated knee against answers worked out by hand.
-#include <cmath>     // std::abs
+#include <cmath>     // std::abs, std::sin
 #include <iostream>  // std::cout
 #include "exo_sim/knee_plant.hpp"
 
@@ -58,12 +58,34 @@ void test_reset() {
   CHECK(knee.velocity() == 0.0);
 }
 
+// Gravity by hand: start at 0.5 rad, no torque, inertia 0.5, gravity_torque 10.
+// accel = -10 * sin(0.5) / 0.5,  velocity = accel * 0.01,  angle = 0.5 + velocity * 0.01
+void test_gravity_one_step_by_hand() {
+  exo_sim::KneePlant knee(0.5, 0.8, 10.0);
+  knee.reset(0.5);
+  knee.step(0.0, 0.01);
+  const double accel = -10.0 * std::sin(0.5) / 0.5;
+  CHECK(std::abs(knee.velocity() - accel * 0.01) < 1e-12);
+  CHECK(std::abs(knee.angle() - (0.5 + accel * 0.01 * 0.01)) < 1e-12);
+}
+
+// A torque that exactly cancels gravity holds the knee still.
+void test_torque_balances_gravity() {
+  exo_sim::KneePlant knee(0.5, 0.8, 10.0);
+  knee.reset(0.5);
+  for (int i = 0; i < 1000; ++i) knee.step(10.0 * std::sin(0.5), 0.001);
+  CHECK(std::abs(knee.angle() - 0.5) < 1e-12);
+  CHECK(std::abs(knee.velocity()) < 1e-12);
+}
+
 int main() {
   test_starts_at_rest();
   test_one_step_by_hand();
   test_damping_sets_top_speed();
   test_coasts_to_a_stop();
   test_reset();
+  test_gravity_one_step_by_hand();
+  test_torque_balances_gravity();
 
   if (failures == 0) {
     std::cout << "All knee tests passed\n";

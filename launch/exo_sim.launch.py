@@ -8,10 +8,12 @@ from launch_ros.actions import Node
 
 
 def generate_launch_description():
-    params = os.path.join(get_package_share_directory('exo_sim'), 'config', 'params.yaml')
+    share = get_package_share_directory('exo_sim')
+    params = os.path.join(share, 'config', 'params.yaml')
+    data_file = os.path.join(share, 'data', 'RBDS022processed.txt')
     return LaunchDescription([
         Node(package='exo_sim', executable='knee_node', output='screen',
              parameters=[params]),
         Node(package='exo_sim', executable='controller_node', output='screen',
-             parameters=[params]),
+             parameters=[params, {'data_file': data_file}]),
     ])

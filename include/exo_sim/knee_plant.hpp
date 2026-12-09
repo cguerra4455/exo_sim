@@ -2,23 +2,24 @@
 
 namespace exo_sim {
 
-// A simple simulated knee: a mass that spins, with friction.
-// Physics: inertia * accel = torque - damping * velocity
+// A simple simulated knee: the shank and foot swinging below a fixed thigh.
+// Physics: inertia * accel = torque - damping * velocity - gravity_torque * sin(angle)
+// With gravity_torque = 0 it is the original spinning mass with friction.
 class KneePlant {
 public:
-  KneePlant(double inertia, double damping);
+  KneePlant(double inertia, double damping, double gravity_torque = 0.0);
 
   // Apply a torque for one time step and move the knee forward in time.
   void step(double torque, double dt);
 
-  double angle() const;     // degrees
-  double velocity() const;  // degrees per second
+  double angle() const;
+  double velocity() const;
 
-  // Put the knee back at rest at 0 degrees.
-  void reset();
+  // Put the knee at rest at the given angle (0 by default).
+  void reset(double angle = 0.0);
 
 private:
-  double inertia_, damping_;
+  double inertia_, damping_, gravity_torque_;
   double angle_ = 0.0;
   double velocity_ = 0.0;
 };

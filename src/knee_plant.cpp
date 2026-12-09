@@ -1,12 +1,16 @@
 #include "exo_sim/knee_plant.hpp"
 
+#include <cmath>
+
 namespace exo_sim {
 
-KneePlant::KneePlant(double inertia, double damping)
-    : inertia_(inertia), damping_(damping) {}
+KneePlant::KneePlant(double inertia, double damping, double gravity_torque)
+    : inertia_(inertia), damping_(damping), gravity_torque_(gravity_torque) {}
 
 void KneePlant::step(double torque, double dt) {
-  const double accel = (torque - damping_ * velocity_) / inertia_;
+  // Gravity pulls the shank back toward hanging straight down (angle 0).
+  const double gravity = gravity_torque_ * std::sin(angle_);
+  const double accel = (torque - damping_ * velocity_ - gravity) / inertia_;
   velocity_ += accel * dt;   // update speed first...
   angle_ += velocity_ * dt;  // ...then use the new speed to move
 }
@@ -14,8 +18,8 @@ void KneePlant::step(double torque, double dt) {
 double KneePlant::angle() const { return angle_; }
 double KneePlant::velocity() const { return velocity_; }
 
-void KneePlant::reset() {
-  angle_ = 0.0;
+void KneePlant::reset(double angle) {
+  angle_ = angle;
   velocity_ = 0.0;
 }
 

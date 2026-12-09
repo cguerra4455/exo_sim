@@ -1,13 +1,25 @@
 # Settings for the two nodes. Edit, then run "colcon build" (no C++ recompile
 # needed) and launch again. Values must be written as decimals, e.g. 0.0 not 0.
+#
+# Units: radians, seconds, kg, m, N*m (SI).
+# Leg model: the shank and foot of runner 022 in Fukuchi et al. (2017)
+# (175 cm, 70.9 kg) swinging about the knee below a thigh held still.
+# Segment data from Dempster's table as adapted by Winter (2009):
+#   shank: 0.0465 of body mass, radius of gyration about the knee 0.528 of its length
+#   foot:  0.0145 of body mass, radius of gyration about its own center 0.475 of foot length
+#   lengths: shank 0.246 x height, foot 0.152 x height, ankle height 0.039 x height
+#   (Winter's segment-length figure, after Drillis and Contini 1966)
 knee:
   ros__parameters:
-    inertia: 0.5   # placeholder value
-    damping: 0.8   # placeholder value
+    inertia: 0.4425        # kg*m^2, shank + foot about the knee
+    damping: 0.08          # N*m*s/rad, knee during swing: 0.02-0.14 (van der Kooij et al. 2022)
+    gravity_torque: 11.06  # N*m, (shank + foot mass) x g x distance from knee to their center of mass
 
 controller:
   ros__parameters:
-    kp: 100.0
-    ki: 20.0
-    kd: 10.0
-    torque_limit: 300.0
+    kp: 400.0              # N*m per rad
+    ki: 200.0              # N*m per (rad*s)
+    kd: 25.0               # N*m per (rad/s)
+    torque_limit: 300.0    # N*m, deliberately high for now; a real partial-assist knee actuator gives ~24 (Zhu et al. 2021)
+    data_column: "RkneeAngZ25"  # right knee flexion at 2.5 m/s
+    stride_time: 0.742     # s, mean cadence at 2.5 m/s was 80.82 strides/min (Fukuchi et al. 2017)

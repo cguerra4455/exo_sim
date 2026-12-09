@@ -1,5 +1,6 @@
 // knee_node: the simulated knee on its own.
 // Listens for torque on /knee/torque and publishes the angle on /knee/angle.
+// Units: radians, radians per second, N*m.
 #include <chrono>
 #include <memory>
 
@@ -14,9 +15,12 @@ class KneeNode : public rclcpp::Node {
 public:
   KneeNode()
       : Node("knee"),
-        knee_(declare_parameter("inertia", 0.5), declare_parameter("damping", 0.8)) {
-    RCLCPP_INFO(get_logger(), "inertia = %.3f  damping = %.3f",
-                get_parameter("inertia").as_double(), get_parameter("damping").as_double());
+        knee_(declare_parameter("inertia", 0.5),
+              declare_parameter("damping", 0.8),
+              declare_parameter("gravity_torque", 0.0)) {
+    RCLCPP_INFO(get_logger(), "inertia = %.4f kg*m^2  damping = %.3f Nm*s/rad  gravity torque = %.3f Nm",
+                get_parameter("inertia").as_double(), get_parameter("damping").as_double(),
+                get_parameter("gravity_torque").as_double());
     angle_pub_ = create_publisher<std_msgs::msg::Float64>("knee/angle", 10);
 
     // A subscription runs this lambda every time a torque message arrives.

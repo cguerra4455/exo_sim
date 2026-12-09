@@ -34,12 +34,16 @@ install(TARGETS knee_sim_node DESTINATION lib/${PROJECT_NAME})
 add_executable(knee_node src/knee_node.cpp src/knee_plant.cpp)
 target_include_directories(knee_node PRIVATE include)
 ament_target_dependencies(knee_node rclcpp std_msgs)
-add_executable(controller_node src/controller_node.cpp src/pid_controller.cpp)
+add_executable(controller_node src/controller_node.cpp src/pid_controller.cpp src/gait_trajectory.cpp)
 target_include_directories(controller_node PRIVATE include)
 ament_target_dependencies(controller_node rclcpp std_msgs)
 install(TARGETS knee_node controller_node DESTINATION lib/${PROJECT_NAME})
 
 # Copy the launch folder to where "ros2 launch" looks.
-install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY launch config data DESTINATION share/${PROJECT_NAME})
+
+# Program 7: the gait trajectory test.
+add_executable(test_gait_trajectory test/test_gait_trajectory.cpp src/gait_trajectory.cpp)
+target_include_directories(test_gait_trajectory PRIVATE include)
 
 ament_package()
