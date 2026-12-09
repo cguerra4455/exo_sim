@@ -89,6 +89,19 @@ void test_knee_reaches_target() {
   CHECK(std::abs(angle - 30.0) < 0.5);
 }
 
+// Feedforward is simply added: kp = 2, error 3, feedforward 5 -> 2 * 3 + 5 = 11.
+void test_feedforward_adds() {
+  exo_sim::PidController pid(2.0, 0.0, 0.0);
+  CHECK(std::abs(pid.update(3.0, 0.0, 0.01, 5.0) - 11.0) < 1e-9);
+}
+
+// Feedforward counts toward the limit: 8 + 1 * 5 = 13, clamped to 10.
+void test_feedforward_counts_toward_limit() {
+  exo_sim::PidController pid(1.0, 0.0, 0.0);
+  pid.set_output_limit(10.0);
+  CHECK(std::abs(pid.update(5.0, 0.0, 0.01, 8.0) - 10.0) < 1e-9);
+}
+
 int main() {
   test_proportional_only();
   test_integral_accumulates();
@@ -97,6 +110,8 @@ int main() {
   test_output_is_clamped();
   test_no_windup_while_saturated();
   test_knee_reaches_target();
+  test_feedforward_adds();
+  test_feedforward_counts_toward_limit();
 
   if (failures == 0) {
     std::cout << "All tests passed\n";

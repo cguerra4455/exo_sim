@@ -1,25 +1,33 @@
-# Settings for the two nodes. Edit, then run "colcon build" (no C++ recompile
+# Settings for the three nodes. Edit, then run "colcon build" (no C++ recompile
 # needed) and launch again. Values must be written as decimals, e.g. 0.0 not 0.
 #
 # Units: radians, seconds, kg, m, N*m (SI).
-# Leg model: the shank and foot of runner 022 in Fukuchi et al. (2017)
-# (175 cm, 70.9 kg) swinging about the knee below a thigh held still.
-# Segment data from Dempster's table as adapted by Winter (2009):
-#   shank: 0.0465 of body mass, radius of gyration about the knee 0.528 of its length
-#   foot:  0.0145 of body mass, radius of gyration about its own center 0.475 of foot length
-#   lengths: shank 0.246 x height, foot 0.152 x height, ankle height 0.039 x height
-#   (Winter's segment-length figure, after Drillis and Contini 1966)
-knee:
+#
+# "/**" means "every node": the knee uses the leg values as its physics, and the
+# runner and the exo controller use the same values as their model of the leg.
+/**:
   ros__parameters:
+    # Leg model: the shank and foot of runner 022 in Fukuchi et al. (2017)
+    # (175 cm, 70.9 kg) swinging about the knee below a thigh held still.
+    # Segment data from Dempster's table as adapted by Winter (2009):
+    #   shank: 0.0465 of body mass, radius of gyration about the knee 0.528 of its length
+    #   foot:  0.0145 of body mass, radius of gyration about its own center 0.475 of foot length
+    #   lengths: shank 0.246 x height, foot 0.152 x height, ankle height 0.039 x height
+    #   (Winter's segment-length figure, after Drillis and Contini 1966)
     inertia: 0.4425        # kg*m^2, shank + foot about the knee
     damping: 0.08          # N*m*s/rad, knee during swing: 0.02-0.14 (van der Kooij et al. 2022)
     gravity_torque: 11.06  # N*m, (shank + foot mass) x g x distance from knee to their center of mass
+
+    # The motion to follow: right knee flexion of runner 022 at 2.5 m/s.
+    data_column: "RkneeAngZ25"
+    stride_time: 0.742     # s, mean cadence at 2.5 m/s was 80.82 strides/min (Fukuchi et al. 2017)
+
+    # Share of the needed torque the exo provides; the runner's muscles provide the rest.
+    assist_ratio: 0.2
 
 controller:
   ros__parameters:
     kp: 400.0              # N*m per rad
     ki: 200.0              # N*m per (rad*s)
     kd: 25.0               # N*m per (rad/s)
-    torque_limit: 300.0    # N*m, deliberately high for now; a real partial-assist knee actuator gives ~24 (Zhu et al. 2021)
-    data_column: "RkneeAngZ25"  # right knee flexion at 2.5 m/s
-    stride_time: 0.742     # s, mean cadence at 2.5 m/s was 80.82 strides/min (Fukuchi et al. 2017)
+    torque_limit: 24.0     # N*m, peak of a real partial-assist knee actuator (Zhu et al. 2021)

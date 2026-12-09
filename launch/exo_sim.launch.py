@@ -1,4 +1,5 @@
-# Starts the knee and the controller together, with settings from config/params.yaml:
+# Starts the knee, the runner's muscles and the exo controller together,
+# with settings from config/params.yaml:
 #   ros2 launch exo_sim exo_sim.launch.py
 import os
 
@@ -14,6 +15,8 @@ def generate_launch_description():
     return LaunchDescription([
         Node(package='exo_sim', executable='knee_node', output='screen',
              parameters=[params]),
+        Node(package='exo_sim', executable='runner_node', output='screen',
+             parameters=[params, {'data_file': data_file}]),
         Node(package='exo_sim', executable='controller_node', output='screen',
              parameters=[params, {'data_file': data_file}]),
     ])

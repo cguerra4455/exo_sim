@@ -22,11 +22,19 @@ public:
   // Target angle in radians at time t (seconds). Repeats every stride_time.
   double angle_at(double t) const;
 
+  // Its rate of change (rad/s) and acceleration (rad/s^2), from finite differences.
+  double velocity_at(double t) const;
+  double acceleration_at(double t) const;
+
   double stride_time() const;
   std::size_t size() const;  // samples per stride
 
 private:
+  double interpolate(const std::vector<double> & samples, double t) const;
+
   std::vector<double> radians_;
+  std::vector<double> velocity_;
+  std::vector<double> acceleration_;
   double stride_time_;
 };
 

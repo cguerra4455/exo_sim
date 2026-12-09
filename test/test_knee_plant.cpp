@@ -78,6 +78,15 @@ void test_torque_balances_gravity() {
   CHECK(std::abs(knee.velocity()) < 1e-12);
 }
 
+// torque_needed() is the exact inverse of step(): asking for an acceleration
+// of 2 rad/s^2 from rest at 0.3 rad gives velocity 2 * dt after one step.
+void test_torque_needed_matches_step() {
+  exo_sim::KneePlant knee(0.5, 0.8, 10.0);
+  knee.reset(0.3);
+  knee.step(knee.torque_needed(0.3, 0.0, 2.0), 0.001);
+  CHECK(std::abs(knee.velocity() - 2.0 * 0.001) < 1e-12);
+}
+
 int main() {
   test_starts_at_rest();
   test_one_step_by_hand();
@@ -86,6 +95,7 @@ int main() {
   test_reset();
   test_gravity_one_step_by_hand();
   test_torque_balances_gravity();
+  test_torque_needed_matches_step();
 
   if (failures == 0) {
     std::cout << "All knee tests passed\n";

@@ -7,7 +7,9 @@ public:
   PidController(double kp, double ki, double kd);
 
   // Returns the control output (torque) for one time step.
-  double update(double setpoint, double measurement, double dt);
+  // feedforward is an extra torque added before the limit is applied
+  // (for example a model's prediction of the torque needed). Default 0.
+  double update(double setpoint, double measurement, double dt, double feedforward = 0.0);
 
   void reset();
 

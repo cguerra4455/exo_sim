@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
+#include <vector>
 #include "exo_sim/gait_trajectory.hpp"
 
 static int failures = 0;
@@ -69,11 +70,23 @@ void test_missing_column_throws() {
   std::remove(path);
 }
 
+// For a sampled sine wave the finite differences should match calculus:
+// angle = A sin(2 pi t), velocity = 2 pi A cos(2 pi t), accel = -(2 pi)^2 A sin(2 pi t).
+void test_velocity_and_acceleration() {
+  std::vector<double> deg;
+  for (int i = 0; i < 100; ++i) deg.push_back(10.0 * std::sin(2.0 * kPi * i / 100.0));
+  exo_sim::GaitTrajectory traj(deg, 1.0);
+  const double amp = 10.0 * kDeg;
+  CHECK(std::abs(traj.velocity_at(0.0) / (2.0 * kPi * amp) - 1.0) < 0.002);
+  CHECK(std::abs(traj.acceleration_at(0.25) / (-4.0 * kPi * kPi * amp) - 1.0) < 0.002);
+}
+
 int main() {
   test_samples_and_interpolation();
   test_repeats_every_stride();
   test_load_from_file();
   test_missing_column_throws();
+  test_velocity_and_acceleration();
 
   if (failures == 0) {
     std::cout << "All gait tests passed\n";

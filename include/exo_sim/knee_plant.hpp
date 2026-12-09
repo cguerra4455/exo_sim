@@ -15,6 +15,10 @@ public:
   double angle() const;
   double velocity() const;
 
+  // "Inverse dynamics": the torque this knee needs to have the given
+  // acceleration at the given angle and velocity.
+  double torque_needed(double angle, double velocity, double accel) const;
+
   // Put the knee at rest at the given angle (0 by default).
   void reset(double angle = 0.0);
 

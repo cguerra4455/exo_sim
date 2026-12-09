@@ -18,6 +18,11 @@ void KneePlant::step(double torque, double dt) {
 double KneePlant::angle() const { return angle_; }
 double KneePlant::velocity() const { return velocity_; }
 
+double KneePlant::torque_needed(double angle, double velocity, double accel) const {
+  // The physics equation from step(), solved for torque instead of accel.
+  return inertia_ * accel + damping_ * velocity + gravity_torque_ * std::sin(angle);
+}
+
 void KneePlant::reset(double angle) {
   angle_ = angle;
   velocity_ = 0.0;

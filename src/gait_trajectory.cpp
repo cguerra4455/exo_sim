@@ -28,6 +28,17 @@ GaitTrajectory::GaitTrajectory(const std::vector<double> & degrees, double strid
   if (degrees.size() < 2) throw std::runtime_error("trajectory needs at least 2 samples");
   if (stride_time <= 0.0) throw std::runtime_error("stride_time must be positive");
   for (double d : degrees) radians_.push_back(d * kPi / 180.0);
+
+  // Central differences around the loop: sample i uses its neighbours i-1 and i+1,
+  // wrapping from 0% back to 99% so the first and last samples have neighbours too.
+  const std::size_t n = radians_.size();
+  const double h = stride_time_ / static_cast<double>(n);  // time between samples
+  for (std::size_t i = 0; i < n; ++i) {
+    const double prev = radians_[(i + n - 1) % n];
+    const double next = radians_[(i + 1) % n];
+    velocity_.push_back((next - prev) / (2.0 * h));
+    acceleration_.push_back((next - 2.0 * radians_[i] + prev) / (h * h));
+  }
 }
 
 GaitTrajectory::GaitTrajectory(const std::string & path, const std::string & column,
@@ -57,14 +68,18 @@ GaitTrajectory::GaitTrajectory(const std::string & path, const std::string & col
   *this = GaitTrajectory(degrees, stride_time);
 }
 
-double GaitTrajectory::angle_at(double t) const {
+double GaitTrajectory::angle_at(double t) const { return interpolate(radians_, t); }
+double GaitTrajectory::velocity_at(double t) const { return interpolate(velocity_, t); }
+double GaitTrajectory::acceleration_at(double t) const { return interpolate(acceleration_, t); }
+
+double GaitTrajectory::interpolate(const std::vector<double> & samples, double t) const {
   double phase = std::fmod(t / stride_time_, 1.0);  // fraction of the stride, 0 to 1
   if (phase < 0.0) phase += 1.0;
-  const double x = phase * static_cast<double>(radians_.size());
-  const std::size_t i = static_cast<std::size_t>(x) % radians_.size();
-  const std::size_t next = (i + 1) % radians_.size();  // wraps 99% back to 0%
+  const double x = phase * static_cast<double>(samples.size());
+  const std::size_t i = static_cast<std::size_t>(x) % samples.size();
+  const std::size_t next = (i + 1) % samples.size();  // wraps 99% back to 0%
   const double frac = x - std::floor(x);
-  return radians_[i] * (1.0 - frac) + radians_[next] * frac;
+  return samples[i] * (1.0 - frac) + samples[next] * frac;
 }
 
 double GaitTrajectory::stride_time() const { return stride_time_; }
