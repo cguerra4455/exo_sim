@@ -1,0 +1,13 @@
+# Settings for the two nodes. Edit, then run "colcon build" (no C++ recompile
+# needed) and launch again. Values must be written as decimals, e.g. 0.0 not 0.
+knee:
+  ros__parameters:
+    inertia: 0.5   # placeholder value
+    damping: 0.8   # placeholder value
+
+controller:
+  ros__parameters:
+    kp: 100.0
+    ki: 20.0
+    kd: 10.0
+    torque_limit: 300.0

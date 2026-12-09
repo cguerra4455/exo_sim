@@ -11,8 +11,17 @@
 
 class ControllerNode : public rclcpp::Node {
 public:
-  ControllerNode() : Node("controller"), pid_(100.0, 20.0, 10.0) {
-    pid_.set_output_limit(300.0);
+  // declare_parameter("kp", 100.0) means: "this node has a setting called kp.
+  // Use the value given at launch, or 100.0 if none was given."
+  ControllerNode()
+      : Node("controller"),
+        pid_(declare_parameter("kp", 100.0),
+             declare_parameter("ki", 20.0),
+             declare_parameter("kd", 10.0)) {
+    pid_.set_output_limit(declare_parameter("torque_limit", 300.0));
+    RCLCPP_INFO(get_logger(), "gains kp = %.1f  ki = %.1f  kd = %.1f  torque limit = %.1f",
+                get_parameter("kp").as_double(), get_parameter("ki").as_double(),
+                get_parameter("kd").as_double(), get_parameter("torque_limit").as_double());
 
     torque_pub_ = create_publisher<std_msgs::msg::Float64>("knee/torque", 10);
     target_pub_ = create_publisher<std_msgs::msg::Float64>("knee/target", 10);

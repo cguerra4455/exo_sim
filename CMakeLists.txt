@@ -40,6 +40,6 @@ ament_target_dependencies(controller_node rclcpp std_msgs)
 install(TARGETS knee_node controller_node DESTINATION lib/${PROJECT_NAME})
 
 # Copy the launch folder to where "ros2 launch" looks.
-install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})
 
 ament_package()

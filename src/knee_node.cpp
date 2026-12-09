@@ -12,7 +12,11 @@ using namespace std::chrono_literals;
 
 class KneeNode : public rclcpp::Node {
 public:
-  KneeNode() : Node("knee"), knee_(0.5, 0.8) {
+  KneeNode()
+      : Node("knee"),
+        knee_(declare_parameter("inertia", 0.5), declare_parameter("damping", 0.8)) {
+    RCLCPP_INFO(get_logger(), "inertia = %.3f  damping = %.3f",
+                get_parameter("inertia").as_double(), get_parameter("damping").as_double());
     angle_pub_ = create_publisher<std_msgs::msg::Float64>("knee/angle", 10);
 
     // A subscription runs this lambda every time a torque message arrives.
